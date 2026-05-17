@@ -1,134 +1,140 @@
 # Phishing Website Detection using URL Lexical Features
 
+## Team Members
+
+| Nama | NIM |
+|------|-----|
+| Aditya Zianur Rahman Setiadi | 00000128409 |
+| Keisha Aria Lai | 00000128606 |
+| Shalomita Amanda Christy Lasamahu | 00000125861 |
+| Widya Ayu Safitri | 00000127376 |
+| Zahra Ariestya Sennova | 00000126847 |
+
 ## Project Overview
 
-This project implements a machine learning-based phishing website detection system that analyzes URL lexical features to classify websites as legitimate or malicious (phishing). The model uses various classification algorithms to identify phishing links with high accuracy and precision.
+Proyek ini membangun sistem deteksi phishing berbasis URL menggunakan **lexical feature extraction** tanpa melihat konten halaman web. URL dianalisis secara karakter dan struktural untuk mengklasifikasikan apakah sebuah link berbahaya atau aman.
 
-## Objective
-
-The primary goal is to develop an effective classification model that can accurately identify phishing websites by analyzing URL characteristics and patterns, helping protect users from malicious sites.
+Selain model machine learning klasik, proyek ini juga mengimplementasikan dua model **deep learning character-level** (1D CNN dan Bidirectional GRU) yang memproses URL langsung sebagai urutan karakter tanpa feature engineering manual.
 
 ## Dataset
 
 - **Source**: `dataset/malicious_phish.csv`
-- **Description**: Contains features extracted from URLs with labels indicating whether they are legitimate or phishing websites
-- **Features**: URL lexical features used for classification
-- **Target**: Binary classification (Legitimate/Phishing)
+- **Jumlah data**: 651.191 URL
+- **Kolom awal**: `url`, `type` (benign / phishing / defacement / malware)
+- **Target**: Binary — `0` = benign, `1` = malicious (phishing + defacement + malware)
+- **Balancing**: Undersampling kelas benign agar seimbang → **446.176 sampel final**
+- **Split**: 80% train / 20% test (stratified)
 
-## Models Used
+## Feature Engineering
 
-The project implements and compares the following machine learning algorithms:
+25 fitur leksikal diekstrak dari setiap URL, dibagi 3 kelompok:
 
-1. **Logistic Regression** - Linear classification baseline
-2. **Decision Tree Classifier** - Tree-based classification
-3. **Support Vector Machine (SVM)** - Kernel-based classifier
-4. **Random Forest Classifier** - Ensemble method
-5. **XGBoost Classifier** - Gradient boosting classifier
+**Fitur Dasar**
+- `url_length`, `num_dots`, `num_hyphens`, `num_slashes`
+- `has_at_symbol`, `has_ip_address`, `domain_length`
+
+**Fitur Lanjutan**
+- `entropy`, `digit_ratio`, `vowel_ratio`, `keyword_count`
+- `num_equals`, `num_ampersand`, `num_question`
+- `num_subdomains`, `suspicious_tld`, `path_length`
+- `hex_ratio`, `double_slash`
+
+**Fitur Tambahan**
+- `is_https`, `num_special_chars`, `brand_in_path`, `brand_spoof`
+- `max_consecutive_digits`, `tld_length`
+
+## Models
+
+### Classical Machine Learning
+
+| Model | Preprocessing |
+|-------|--------------|
+| Logistic Regression | StandardScaler |
+| Decision Tree | Raw features |
+| Naive Bayes | StandardScaler |
+| Random Forest | Raw features |
+| XGBoost (GPU) | Raw features |
+
+### Deep Learning (Character-level)
+
+URL diencode sebagai urutan integer ASCII (max length 200) lalu diproses langsung oleh model tanpa feature engineering.
+
+| Model | Arsitektur |
+|-------|-----------|
+| **1D CNN** | Embedding → 3× Conv1D+MaxPool → GlobalMaxPool → Dense+Dropout → Sigmoid |
+| **Bidirectional GRU** | Embedding → BiGRU(64) → BiGRU(32) → Dense+Dropout → Sigmoid |
+
+Kedua model dilatih dengan `EarlyStopping` dan `ReduceLROnPlateau`.
 
 ## Project Workflow
 
-### 1. Data Loading & Exploration
+```
+1. Data Understanding     → shape, null check, distribusi kelas
+2. EDA                    → countplot, boxplot url_length, heatmap korelasi
+3. Feature Engineering    → ekstraksi 25 fitur leksikal per URL
+4. Data Preparation       → balancing, train/test split, StandardScaler
+5. Modeling (Classical)   → LR, DT, NB, RF, XGBoost
+6. Modeling (Deep Learning) → 1D CNN, Bidirectional GRU (character-level)
+7. Evaluasi Classical     → Train vs Test, Gap chart, ROC Curve (RF & XGBoost)
+8. Evaluasi Deep Learning → Train vs Test, Training curves, Gap chart, ROC Curve
+```
 
-- Load the CSV dataset
-- Analyze dataset dimensions and structure
-- Check for missing values
-- Clean column names
+## Evaluation Methodology
 
-### 2. Data Preprocessing
+Setiap model dievaluasi dengan:
 
-- Handle missing values
-- Encode categorical features
-- Standardize/scale numerical features
-- Split data into training and testing sets
-
-### 3. Model Training
-
-- Train multiple classification models
-- Perform hyperparameter tuning if needed
-
-### 4. Model Evaluation
-
-Metrics used:
-
-- **Accuracy**: Overall correctness of predictions
-- **Precision**: Correctness of positive predictions
-- **Recall**: Ability to identify all positive cases
-- **F1-Score**: Harmonic mean of precision and recall
-- **ROC-AUC Score**: Area under ROC curve
-- **Confusion Matrix**: Detailed classification breakdown
+- **Classification Report** — precision, recall, F1-score per kelas
+- **Confusion Matrix** — visualisasi heatmap
+- **Train vs Test Accuracy** — tabel perbandingan + bar chart grouped
+- **Overfitting Check** — Gap (Train − Test); merah jika > 5%
+- **Training Curves** *(deep learning)* — accuracy & loss per epoch untuk train vs validation
+- **ROC Curve + AUC** — kurva ROC dengan nilai AUC
 
 ## Files Structure
 
 ```
 FinalProjectML/
-├── README.md                          # Project documentation
-├── phising_link_detector.ipynb        # Main Jupyter notebook with analysis
+├── README.md
+├── phising_link_detector.ipynb        # Notebook utama
 └── dataset/
-    └── malicious_phish.csv            # Dataset with URL features and labels
+    └── malicious_phish.csv
 ```
 
 ## Requirements
 
-### Dependencies
-
-- pandas
-- numpy
-- scikit-learn
-- xgboost
-- matplotlib
-- seaborn
+```
+pandas
+numpy
+scikit-learn
+xgboost
+matplotlib
+seaborn
+keras
+torch          # backend Keras (CUDA)
+```
 
 ### Installation
 
 ```bash
-pip install pandas numpy scikit-learn xgboost matplotlib seaborn
+pip install pandas numpy scikit-learn xgboost matplotlib seaborn keras torch
 ```
+
+> Model deep learning menggunakan backend PyTorch via Keras. Untuk training dengan GPU, pastikan CUDA-compatible PyTorch sudah terinstall.
 
 ## How to Run
 
-1. **Install dependencies**:
+1. Install dependencies di atas
+2. Letakkan `malicious_phish.csv` di folder `dataset/`
+3. Buka `phising_link_detector.ipynb` di Jupyter Notebook / JupyterLab / VS Code
+4. Jalankan cell dari atas ke bawah secara berurutan
 
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-2. **Run the notebook**:
-   - Open `phising_link_detector.ipynb` in Jupyter Notebook or Jupyter Lab
-   - Execute cells sequentially from top to bottom
-
-3. **Expected Output**:
-   - Data statistics and visualization
-   - Model performance metrics
-   - Classification reports
-   - Confusion matrices
-
-## Key Features Analyzed
-
-The model analyzes various URL lexical features such as:
-
-- URL length characteristics
-- Domain name features
-- Special characters presence
-- Symbolic features
-- And other URL-based indicators of phishing attempts
-
-## Results & Performance
-
-The project compares multiple models and provides:
-
-- Performance metrics for each model
-- Comparative analysis of classifier effectiveness
-- Recommendations for the best performing model
+> **Catatan**: Feature extraction untuk 651K URL membutuhkan beberapa menit. Training deep learning disarankan menggunakan GPU.
 
 ## Course Information
 
-- **Course**: Machine Learning (Semester 4)
-- **Type**: Final Project
-
-## Author Notes
-
-This is a comprehensive study of phishing detection using machine learning techniques with emphasis on URL lexical feature extraction and classification.
+- **Mata Kuliah**: Machine Learning — Semester 4
+- **Tipe**: Final Project
 
 ---
 
-**Last Updated**: April 2026
+**Last Updated**: May 2026
